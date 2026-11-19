@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zafan - Parla anche quando la rete non c'è</title>
+<meta name="description" content="Zafan: la chat che funziona con internet e senza, via Bluetooth. Messaggi cifrati end-to-end e recupero account con frase di 12 parole.">
+<link rel="icon" type="image/svg+xml" href="assets/zafan-logo-icon.svg">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta property="og:title" content="Zafan - Parla anche quando la rete non c'è">
+<meta property="og:description" content="La chat che funziona con internet e senza, via Bluetooth. Cifrata end-to-end.">
+<meta property="og:image" content="assets/zafan-logo-orizzontale.png">
+<meta name="theme-color" content="#04060C">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Manrope:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a dark "signal room" — one live mesh simulation in the hero, everything else quiet panels with thin neon edges. */
+:root{
+  --void:#04060C;
+  --panel:#0A1222;
+  --line:rgba(75,227,255,.18);
+  --ion:#4BE3FF;      /* online / internet */
+  --plasma:#FF7A2F;   /* offline / Bluetooth */
+  --text:#E6F1FA;
+  --muted:#8DA2B8;
+  --display:"Unbounded","Arial Black",system-ui,sans-serif;
+  --body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--void);color:var(--text);font-family:var(--body);font-size:17px;line-height:1.6;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(75,227,255,.10), transparent 60%),
+    radial-gradient(700px 500px at -10% 40%, rgba(255,122,47,.06), transparent 60%),
+    linear-gradient(rgba(75,227,255,.035) 1px, transparent 1px) 0 0/100% 48px,
+    linear-gradient(90deg, rgba(75,227,255,.035) 1px, transparent 1px) 0 0/48px 100%;}
+main,header,footer{position:relative;z-index:1}
+a{color:var(--ion)}
+:focus-visible{outline:2px solid var(--ion);outline-offset:3px;border-radius:6px}
+.wrap{width:min(1160px,100% - 32px);margin-inline:auto}
+h1,h2,h3{font-family:var(--display);line-height:1.08;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:clamp(28px,4vw,46px);font-weight:600}
+h3{font-size:19px;font-weight:600}
+p{margin:0}
+.mono{font-family:var(--mono)}
+.tag{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--ion)}
+
+/* nav */
+header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(4,6,12,.72);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:16px;height:68px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text);font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:.06em}
+.brand svg{width:38px;height:38px}
+.links{display:flex;gap:28px;align-items:center}
+.links a{color:var(--muted);text-decoration:none;font-weight:500;font-size:15px}
+.links a:hover{color:var(--text)}
+.links a.btn{color:#03111A}
+.btn{display:inline-flex;align-items:center;gap:10px;border:0;cursor:pointer;font:600 15px var(--body);padding:13px 22px;border-radius:999px;text-decoration:none;transition:transform .2s,box-shadow .2s}
+.btn-primary{background:linear-gradient(100deg,var(--ion),#7FC8FF);color:#03111A;box-shadow:0 0 24px rgba(75,227,255,.35)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 0 36px rgba(75,227,255,.55)}
+.btn-ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn-ghost:hover{border-color:var(--ion)}
+@media (max-width:760px){.links a:not(.btn){display:none}}
+
+/* hero */
+.hero{padding:72px 0 40px}
+.hero-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center}
+.hero h1{font-size:clamp(40px,6.4vw,82px);font-weight:800}
+.hero h1 .lit{background:linear-gradient(95deg,var(--ion) 10%,#9FB8FF 55%,var(--plasma));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .lead{margin-top:24px;font-size:20px;color:var(--muted);max-width:34ch}
+.hero-cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:34px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.chip{font-family:var(--mono);font-size:12px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted)}
+
+/* live mesh console */
+.console{position:relative;border:1px solid var(--line);border-radius:28px;background:linear-gradient(180deg,rgba(10,18,34,.9),rgba(6,10,20,.9));box-shadow:0 0 0 1px rgba(75,227,255,.05) inset,0 30px 80px rgba(0,0,0,.5);overflow:hidden}
+.console-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.status{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:13px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ion);box-shadow:0 0 12px var(--ion)}
+.offline .dot{background:var(--plasma);box-shadow:0 0 12px var(--plasma)}
+.switch{display:flex;background:#050A14;border:1px solid var(--line);border-radius:999px;padding:4px}
+.switch button{border:0;background:transparent;color:var(--muted);font:600 13px var(--body);padding:8px 14px;border-radius:999px;cursor:pointer}
+.switch button[aria-pressed="true"]{background:rgba(75,227,255,.16);color:var(--text)}
+.offline .switch button[aria-pressed="true"]{background:rgba(255,122,47,.18)}
+#mesh{display:block;width:100%;height:380px}
+.console-log{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+.console-log div{padding:14px 18px;border-right:1px solid var(--line)}
+.console-log div:last-child{border-right:0}
+.console-log b{display:block;font-family:var(--mono);font-size:18px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.console-log span{font-size:12px;color:var(--muted);font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase}
+@media (max-width:900px){.hero-grid{grid-template-columns:1fr}#mesh{height:320px}}
+
+/* sections */
+section{padding:96px 0}
+.sec-head{display:grid;gap:18px;max-width:720px;margin-bottom:48px}
+.sec-head p{color:var(--muted);font-size:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+@media (max-width:900px){.grid3{grid-template-columns:1fr}}
+.panel{border:1px solid var(--line);border-radius:22px;background:var(--panel);padding:28px;display:grid;gap:14px;align-content:start}
+.panel p{color:var(--muted)}
+.step-n{font-family:var(--mono);font-size:13px;color:var(--ion)}
+.panel.bt .step-n{color:var(--plasma)}
+.panel .icon{width:46px;height:46px}
+
+/* security */
+.sec-split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+@media (max-width:900px){.sec-split{grid-template-columns:1fr}}
+.phrase{border:1px solid rgba(255,122,47,.35);border-radius:24px;padding:26px;background:linear-gradient(180deg,rgba(255,122,47,.06),rgba(10,18,34,.8))}
+.phrase-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px;flex-wrap:wrap}
+.words{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-family:var(--mono);font-size:15px}
+.words li{list-style:none;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#050A14;display:flex;gap:10px}
+.words li i{font-style:normal;color:var(--muted);width:20px;text-align:right}
+.words{margin:0;padding:0}
+.phrase small{display:block;margin-top:16px;color:var(--muted);font-size:13px}
+.checks{display:grid;gap:18px;margin-top:28px}
+.check{display:grid;grid-template-columns:28px 1fr;gap:14px}
+.check svg{width:24px;height:24px;margin-top:3px}
+.check p{color:var(--muted)}
+.check strong{color:var(--text);display:block}
+
+/* use cases */
+.cases{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+@media (max-width:900px){.cases{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:480px){.cases{grid-template-columns:1fr}}
+.case{border:1px solid var(--line);border-radius:20px;padding:22px;background:var(--panel);display:grid;gap:8px}
+.case .k{font-family:var(--mono);font-size:12px;color:var(--plasma);letter-spacing:.1em;text-transform:uppercase}
+.case p{color:var(--muted);font-size:15px}
+
+/* compare table */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:20px}
+table{width:100%;border-collapse:collapse;min-width:620px;font-size:15px}
+th,td{padding:16px 18px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:400}
+tr:last-child td{border-bottom:0}
+td.z{color:var(--ion);font-weight:700}
+.yes{color:var(--ion)} .no{color:#5B6B7D}
+
+/* faq */
+.faq{display:grid;gap:12px;max-width:860px}
+details{border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:4px 22px}
+summary{cursor:pointer;list-style:none;padding:18px 0;font-weight:700;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--mono);color:var(--ion);font-size:20px;line-height:1}
+details[open] summary::after{content:"–"}
+details p{color:var(--muted);padding:0 0 20px}
+
+/* waitlist */
+.cta{border:1px solid var(--line);border-radius:32px;padding:56px clamp(22px,5vw,64px);background:
+  radial-gradient(600px 300px at 90% 0%,rgba(255,122,47,.14),transparent 60%),
+  radial-gradient(600px 300px at 0% 100%,rgba(75,227,255,.14),transparent 60%),var(--panel);
+  display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center}
+@media (max-width:900px){.cta{grid-template-columns:1fr}}
+.cta p{color:var(--muted);margin-top:16px;font-size:18px}
+form{display:grid;gap:12px}
+label{font-size:14px;color:var(--muted)}
+input,select{width:100%;font:500 16px var(--body);color:var(--text);background:#050A14;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+input:focus,select:focus{outline:none;border-color:var(--ion);box-shadow:0 0 0 3px rgba(75,227,255,.18)}
+.form-msg{font-size:14px;min-height:1.4em}
+.form-msg.ok{color:var(--ion)} .form-msg.err{color:#FF8C7A}
+
+footer{border-top:1px solid var(--line);padding:36px 0 48px;color:var(--muted);font-size:14px}
+.foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="zg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4BE3FF"/><stop offset=".55" stop-color="#6FB8FF"/><stop offset="1" stop-color="#FF7A2F"/></linearGradient>
+    <symbol id="logo" viewBox="0 0 512 512">
+      <rect x="16" y="16" width="480" height="480" rx="112" fill="#0B1426"/>
+      <rect x="17.5" y="17.5" width="477" height="477" rx="110.5" fill="none" stroke="#4BE3FF" stroke-opacity=".3" stroke-width="6"/>
+      <circle cx="352" cy="352" r="62" fill="none" stroke="#FF7A2F" stroke-opacity=".4" stroke-width="6"/>
+      <polyline points="152,160 352,160 160,352 352,352" fill="none" stroke="url(#zg)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+      <g fill="#04060C" stroke-width="14"><circle cx="152" cy="160" r="28" stroke="#4BE3FF"/><circle cx="352" cy="160" r="28" stroke="#5DD0FF"/><circle cx="160" cy="352" r="28" stroke="#B59BC9"/><circle cx="352" cy="352" r="28" stroke="#FF7A2F"/></g>
+    </symbol>
+  </defs>
+</svg>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="Zafan, torna all'inizio"><svg aria-hidden="true"><use href="#logo"/></svg>zafan</a>
+    <nav class="links" aria-label="Sezioni">
+      <a href="#come-funziona">Come funziona</a>
+      <a href="#sicurezza">Sicurezza</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn btn-primary" href="#lista-attesa">Lista d'attesa</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="tag">Messaggistica di nuova generazione</p>
+        <h1 style="margin-top:18px">Parla anche quando <span class="lit">la rete non c'è.</span></h1>
+        <p class="lead">Zafan usa internet quando c'è e il Bluetooth quando manca. I messaggi saltano da un telefono all'altro fino a destinazione, cifrati dall'inizio alla fine.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#lista-attesa">Entra nella beta Android</a>
+          <a class="btn btn-ghost" href="#come-funziona">Guarda come funziona</a>
+        </div>
+        <div class="chips" aria-label="Caratteristiche principali">
+          <span class="chip">Internet + Bluetooth</span>
+          <span class="chip">Rete mesh fino a 5 salti</span>
+          <span class="chip">Cifratura end-to-end</span>
+          <span class="chip">Frase di recupero 12 parole</span>
+        </div>
+      </div>
+
+      <div class="console" id="console" aria-label="Simulazione dal vivo della rete Zafan">
+        <div class="console-top">
+          <div class="status" aria-live="polite"><span class="dot"></span><span id="status-text">Online · via internet</span></div>
+          <div class="switch" role="group" aria-label="Modalità di rete">
+            <button type="button" id="btn-online" aria-pressed="true">Con internet</button>
+            <button type="button" id="btn-offline" aria-pressed="false">Senza internet</button>
+          </div>
+        </div>
+        <canvas id="mesh" aria-hidden="true"></canvas>
+        <div class="console-log">
+          <div><span>Canale</span><b id="m-channel">Cloud</b></div>
+          <div><span>Salti</span><b id="m-hops">1</b></div>
+          <div><span>Consegnati</span><b id="m-count">0</b></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="come-funziona">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="tag">Come funziona</p>
+        <h2>Tre strade per ogni messaggio. L'app sceglie da sola.</h2>
+        <p>Non devi fare niente: Zafan guarda che connessione hai e usa la migliore. Se non ce n'è nessuna, il messaggio aspetta in coda e parte appena può.</p>
+      </div>
+      <div class="grid3">
+        <article class="panel">
+          <svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#4BE3FF" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M14 34h21a8 8 0 0 0 1-15.9A11 11 0 0 0 14.6 20 7 7 0 0 0 14 34Z"/></svg>
+          <span class="step-n">01 · Internet</span>
+          <h3>Come una chat normale</h3>
+          <p>Con Wi-Fi o dati mobili i messaggi passano dal server in tempo reale: testo, foto, vocali, chiamate e videochiamate.</p>
+        </article>
+        <article class="panel bt">
+          <svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#FF7A2F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 16 16-8 7V9l8 7-16 16"/></svg>
+          <span class="step-n">02 · Bluetooth</span>
+          <h3>Telefono a telefono</h3>
+          <p>Senza rete, Zafan trova da solo chi ha l'app nel raggio di circa 30 metri e scambia i messaggi direttamente, senza antenne né server.</p>
+        </article>
+        <article class="panel bt">
+          <svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#FF7A2F" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="24" r="4"/><circle cx="24" cy="12" r="4"/><circle cx="24" cy="36" r="4"/><circle cx="38" cy="24" r="4"/><path d="m13.5 21.5 7-7M13.5 26.5l7 7M27.5 14.5l7 7M27.5 33.5l7-7"/></svg>
+          <span class="step-n">03 · Rete mesh</span>
+          <h3>Il messaggio fa l'autostop</h3>
+          <p>Se il destinatario è lontano, il messaggio cifrato salta da un telefono Zafan all'altro, fino a 5 volte. Chi lo trasporta non può leggerlo.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="sicurezza">
+    <div class="wrap sec-split">
+      <div>
+        <p class="tag">Sicurezza</p>
+        <h2 style="margin-top:18px">Il tuo account è protetto come un wallet crypto.</h2>
+        <div class="checks">
+          <div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#4BE3FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg><p><strong>Cifratura end-to-end</strong>Ogni messaggio è chiuso con chiavi Curve25519 che esistono solo sui telefoni di chi parla. Né noi né i telefoni che fanno da ponte possono leggerlo.</p></div>
+          <div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#4BE3FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg><p><strong>Frase di recupero di 12 parole</strong>Te la mostriamo una volta sola, alla registrazione. Con lei recuperi account e chat su un telefono nuovo.</p></div>
+          <div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#4BE3FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg><p><strong>Backup cifrato legato alla tua email</strong>Le tue chat si salvano da sole nel cloud, cifrate con la tua frase. Il server conserva solo dati illeggibili.</p></div>
+        </div>
+      </div>
+      <div class="phrase" aria-label="Esempio di frase di recupero">
+        <div class="phrase-head">
+          <span class="tag" style="color:var(--plasma)">Frase di recupero · esempio</span>
+          <span class="mono" style="font-size:12px;color:var(--muted)">BIP39 · 12 parole</span>
+        </div>
+        <ol class="words">
+          <li><i>1</i>orbit</li><li><i>2</i>canyon</li><li><i>3</i>velvet</li>
+          <li><i>4</i>signal</li><li><i>5</i>harbor</li><li><i>6</i>ember</li>
+          <li><i>7</i>quartz</li><li><i>8</i>nomad</li><li><i>9</i>lantern</li>
+          <li><i>10</i>drift</li><li><i>11</i>falcon</li><li><i>12</i>silent</li>
+        </ol>
+        <small>Questa è solo una frase dimostrativa. La tua la genera il telefono, e solo tu la vedi.</small>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="tag">Quando ti salva</p>
+        <h2>Fatta per i posti dove la rete crolla.</h2>
+      </div>
+      <div class="cases">
+        <div class="case"><span class="k">Festival e stadi</span><h3>50.000 persone, zero campo</h3><p>Ritrova gli amici anche quando la rete è intasata.</p></div>
+        <div class="case"><span class="k">Montagna e mare</span><h3>Fuori copertura</h3><p>Escursioni, campeggi, barche: il gruppo resta in contatto.</p></div>
+        <div class="case"><span class="k">Viaggi</span><h3>Niente roaming</h3><p>All'estero senza SIM locale scrivi via Bluetooth a chi viaggia con te.</p></div>
+        <div class="case"><span class="k">Emergenze</span><h3>Quando cade tutto</h3><p>Blackout e calamità: la rete mesh continua a funzionare tra i telefoni.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="tag">Confronto</p>
+        <h2>Tutto in un'app sola.</h2>
+        <p>Le chat normali non funzionano senza rete. Le app solo Bluetooth non servono per tutti i giorni. Zafan fa entrambe le cose.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Funzione</th><th>Zafan</th><th>Chat tradizionali</th><th>App solo Bluetooth</th></tr></thead>
+          <tbody>
+            <tr><td>Messaggi via internet</td><td class="z">Sì</td><td class="yes">Sì</td><td class="no">No</td></tr>
+            <tr><td>Messaggi senza internet</td><td class="z">Sì, Bluetooth + mesh</td><td class="no">No</td><td class="yes">Sì</td></tr>
+            <tr><td>Chiamate e videochiamate</td><td class="z">Sì</td><td class="yes">Sì</td><td class="no">No</td></tr>
+            <tr><td>Recupero con frase di 12 parole</td><td class="z">Sì</td><td class="no">No</td><td class="no">No</td></tr>
+            <tr><td>Passaggio automatico tra le reti</td><td class="z">Sì</td><td class="no">No</td><td class="no">No</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="sec-head"><p class="tag">Domande</p><h2>Le risposte veloci.</h2></div>
+      <div class="faq">
+        <details open><summary>Funziona davvero senza internet?</summary><p>Sì. Senza rete Zafan usa il Bluetooth per parlare con i telefoni vicini che hanno l'app. Se il destinatario è più lontano, il messaggio passa di telefono in telefono fino a 5 volte.</p></details>
+        <details><summary>Chi trasporta il mio messaggio può leggerlo?</summary><p>No. Il messaggio è cifrato end-to-end: chi fa da ponte vede solo dati illeggibili e non sa nemmeno cosa c'è dentro.</p></details>
+        <details><summary>Cosa succede se perdo il telefono?</summary><p>Installi Zafan sul telefono nuovo, inserisci la tua email, il codice che ti arriva e la frase di 12 parole. Profilo e chat tornano come prima.</p></details>
+        <details><summary>E se perdo la frase di 12 parole?</summary><p>Senza frase il backup non si può aprire, nemmeno da noi. È il prezzo della vera sicurezza: conservala su carta, in un posto sicuro.</p></details>
+        <details><summary>Quando esce e quanto costa?</summary><p>La beta Android arriva per prima, poi iPhone. Zafan è gratuita. Iscriviti alla lista d'attesa per avere l'accesso in anteprima.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="lista-attesa">
+    <div class="wrap">
+      <div class="cta">
+        <div>
+          <p class="tag">Beta Android</p>
+          <h2 style="margin-top:18px">Prova Zafan per primo.</h2>
+          <p>Lascia la tua email: ti mandiamo il link alla beta appena è pronta. Niente spam, solo l'invito.</p>
+        </div>
+        <form id="waitlist" novalidate>
+          <div><label for="wl-name">Nome</label><input id="wl-name" name="name" autocomplete="given-name" placeholder="Come ti chiami?"></div>
+          <div><label for="wl-email">Email</label><input id="wl-email" name="email" type="email" autocomplete="email" placeholder="tu@esempio.com" required></div>
+          <div><label for="wl-device">Telefono</label>
+            <select id="wl-device" name="device"><option>Android</option><option>iPhone</option><option>Tutti e due</option></select></div>
+          <button class="btn btn-primary" type="submit" style="justify-content:center;margin-top:6px">Iscrivimi alla beta</button>
+          <p class="form-msg" id="wl-msg" role="status"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="#top" style="font-size:18px"><svg aria-hidden="true" style="width:30px;height:30px"><use href="#logo"/></svg>zafan</a>
+    <span>Zafan · The Next Generation of Messaging · un progetto xh3ka</span>
+    <span class="mono">© 2026</span>
+  </div>
+</footer>
+
+<script>
+/* ---- Waitlist: set WAITLIST_ENDPOINT to a form service URL (e.g. Formspree) when the site goes live ---- */
+const WAITLIST_ENDPOINT = "";
+document.getElementById("waitlist").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById("wl-msg");
+  const email = document.getElementById("wl-email").value.trim();
+  msg.className = "form-msg";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    msg.classList.add("err"); msg.textContent = "Controlla l'email: sembra incompleta."; return;
+  }
+  if (!WAITLIST_ENDPOINT) {
+    msg.classList.add("err");
+    msg.textContent = "Le iscrizioni si aprono con il lancio del sito. Riprova tra poco.";
+    return;
+  }
+  try {
+    const res = await fetch(WAITLIST_ENDPOINT, {method:"POST", headers:{"Accept":"application/json"}, body:new FormData(e.target)});
+    if (!res.ok) throw new Error();
+    msg.classList.add("ok"); msg.textContent = "Fatto! Ti scriviamo appena la beta è pronta."; e.target.reset();
+  } catch {
+    msg.classList.add("err"); msg.textContent = "Invio non riuscito. Controlla la connessione e riprova.";
+  }
+});
+
+/* ---- Live mesh simulation ---- */
+(() => {
+  const cv = document.getElementById("mesh"), ctx = cv.getContext("2d");
+  const box = document.getElementById("console");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const ION = "#4BE3FF", PLASMA = "#FF7A2F";
+  let W = 0, H = 0, dpr = 1, offline = false, delivered = 0;
+  // phones in normalized coords; 0 = sender, last = receiver
+  const N = [[.10,.72],[.27,.45],[.40,.80],[.55,.52],[.70,.78],[.84,.42],[.62,.24],[.30,.18],[.90,.70]];
+  const SENDER = 0, RECEIVER = 8;
+  const meshPath = [0,1,3,4,8];                   // 4 hops via Bluetooth
+  const cloud = [.5,.08];
+  let packet = null, t0 = 0;
+
+  function resize(){
+    const r = cv.getBoundingClientRect(); dpr = Math.min(devicePixelRatio||1,2);
+    W = r.width; H = r.height; cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  const P = i => [N[i][0]*W, N[i][1]*H];
+  function route(){
+    if (offline) return meshPath.map(P);
+    return [P(SENDER), [cloud[0]*W, cloud[1]*H+18], P(RECEIVER)];
+  }
+  function setMode(off){
+    offline = off;
+    box.classList.toggle("offline", off);
+    document.getElementById("btn-online").setAttribute("aria-pressed", !off);
+    document.getElementById("btn-offline").setAttribute("aria-pressed", off);
+    document.getElementById("status-text").textContent = off ? "Offline · Bluetooth attivo (7 vicini)" : "Online · via internet";
+    document.getElementById("m-channel").textContent = off ? "Bluetooth" : "Cloud";
+    document.getElementById("m-hops").textContent = off ? (meshPath.length-1) + "/5" : "1";
+    packet = null;
+  }
+  document.getElementById("btn-online").onclick = () => setMode(false);
+  document.getElementById("btn-offline").onclick = () => setMode(true);
+
+  function phone(x,y,c,label){
+    ctx.save(); ctx.translate(x,y);
+    ctx.shadowColor = c; ctx.shadowBlur = 14;
+    ctx.fillStyle = "#081120"; ctx.strokeStyle = c; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.roundRect(-9,-15,18,30,5); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.fillStyle = c; ctx.fillRect(-3,10,6,1.6);
+    if (label){ ctx.font = "600 11px JetBrains Mono, monospace"; ctx.fillStyle = "#C9D8E6"; ctx.textAlign="center"; ctx.fillText(label,0,32); }
+    ctx.restore();
+  }
+  function draw(now){
+    ctx.clearRect(0,0,W,H);
+    const accent = offline ? PLASMA : ION;
+    // faint links between nearby phones
+    ctx.lineWidth = 1;
+    for (let i=0;i<N.length;i++) for (let j=i+1;j<N.length;j++){
+      const [ax,ay]=P(i),[bx,by]=P(j), d=Math.hypot(ax-bx,ay-by);
+      if (d < Math.min(W,H)*.48){ ctx.strokeStyle = offline ? "rgba(255,122,47,.10)" : "rgba(75,227,255,.06)"; ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke(); }
+    }
+    // bluetooth range pulses
+    if (offline){
+      const k = reduce ? .5 : ((now/1600)%1);
+      meshPath.forEach(i => { const [x,y]=P(i); ctx.strokeStyle = `rgba(255,122,47,${.35*(1-k)})`; ctx.beginPath(); ctx.arc(x,y,14+k*46,0,Math.PI*2); ctx.stroke(); });
+    } else {
+      const cx=cloud[0]*W, cy=cloud[1]*H+18;
+      ctx.save(); ctx.shadowColor=ION; ctx.shadowBlur=18; ctx.strokeStyle=ION; ctx.lineWidth=1.8;
+      ctx.beginPath(); ctx.arc(cx-12,cy+2,10,Math.PI*.5,Math.PI*1.5); ctx.arc(cx,cy-6,13,Math.PI,0); ctx.arc(cx+13,cy+2,10,Math.PI*1.5,Math.PI*.5); ctx.closePath(); ctx.stroke(); ctx.restore();
+      ctx.font="600 10px JetBrains Mono, monospace"; ctx.fillStyle="#8DA2B8"; ctx.textAlign="center"; ctx.fillText("SERVER", cx, cy+28);
+    }
+    // active route
+    const r = route();
+    ctx.save(); ctx.setLineDash([6,8]); ctx.lineDashOffset = reduce?0:-now/40; ctx.strokeStyle = accent; ctx.globalAlpha=.7; ctx.lineWidth=2;
+    ctx.beginPath(); r.forEach(([x,y],i)=> i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); ctx.restore();
+    // phones
+    N.forEach((_,i)=>{
+      const [x,y]=P(i), onRoute = offline ? meshPath.includes(i) : (i===SENDER||i===RECEIVER);
+      phone(x,y, onRoute?accent:"#3A4E66", i===SENDER?"TU":i===RECEIVER?"ANNA":"");
+    });
+    // packet
+    if (!packet) { packet = {seg:0}; t0 = now; }
+    const segDur = offline ? 700 : 900;
+    let p = (now - t0)/segDur;
+    if (p >= 1){ packet.seg++; t0 = now; p = 0;
+      if (packet.seg >= r.length-1){ delivered++; document.getElementById("m-count").textContent = delivered; packet = {seg:0, pause:now+700}; }
+    }
+    if (!(packet.pause && now < packet.pause)){
+      const a = r[packet.seg], b = r[packet.seg+1] || a, e = p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+      const x = a[0]+(b[0]-a[0])*e, y = a[1]+(b[1]-a[1])*e;
+      ctx.save(); ctx.shadowColor=accent; ctx.shadowBlur=22; ctx.fillStyle=accent;
+      ctx.beginPath(); ctx.roundRect(x-11,y-7,22,14,4); ctx.fill();
+      ctx.shadowBlur=0; ctx.fillStyle="#04060C"; ctx.font="700 8px JetBrains Mono, monospace"; ctx.textAlign="center"; ctx.fillText("E2E",x,y+3); ctx.restore();
+    } else { t0 = now; }
+    requestAnimationFrame(draw);
+  }
+  addEventListener("resize", resize); resize(); setMode(false); requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
