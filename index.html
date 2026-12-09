@@ -178,14 +178,43 @@ footer{border-top:1px solid var(--line);padding:36px 0 48px;color:var(--muted);f
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <linearGradient id="zg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4BE3FF"/><stop offset=".55" stop-color="#6FB8FF"/><stop offset="1" stop-color="#FF7A2F"/></linearGradient>
+<linearGradient id="zl-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0C1730"/><stop offset="1" stop-color="#03050B"/>
+    </linearGradient>
+    <radialGradient id="zl-halo" cx="0.42" cy="0.46" r="0.55">
+      <stop offset="0" stop-color="#4BE3FF" stop-opacity="0.22"/><stop offset="1" stop-color="#4BE3FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="zl-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4BE3FF"/><stop offset="0.6" stop-color="#7FA8FF"/><stop offset="1" stop-color="#FF7A2F"/>
+    </linearGradient>
+    <linearGradient id="zl-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#11284A"/><stop offset="1" stop-color="#081325"/>
+    </linearGradient>
+    <filter id="zl-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
     <symbol id="logo" viewBox="0 0 512 512">
-      <rect x="16" y="16" width="480" height="480" rx="112" fill="#0B1426"/>
-      <rect x="17.5" y="17.5" width="477" height="477" rx="110.5" fill="none" stroke="#4BE3FF" stroke-opacity=".3" stroke-width="6"/>
-      <circle cx="352" cy="352" r="62" fill="none" stroke="#FF7A2F" stroke-opacity=".4" stroke-width="6"/>
-      <polyline points="152,160 352,160 160,352 352,352" fill="none" stroke="url(#zg)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
-      <g fill="#04060C" stroke-width="14"><circle cx="152" cy="160" r="28" stroke="#4BE3FF"/><circle cx="352" cy="160" r="28" stroke="#5DD0FF"/><circle cx="160" cy="352" r="28" stroke="#B59BC9"/><circle cx="352" cy="352" r="28" stroke="#FF7A2F"/></g>
-    </symbol>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#zl-bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#zl-halo)"/>
+  <g transform="translate(-14,6)">
+  <!-- chat bubble with tail -->
+  <path d="M150 108 H330 a62 62 0 0 1 62 62 V286 a62 62 0 0 1 -62 62 H214 L136 410 L150 346 a62 62 0 0 1 -62 -60 V170 a62 62 0 0 1 62 -62 Z"
+        fill="url(#zl-fill)" stroke="url(#zl-edge)" stroke-width="18" stroke-linejoin="round" filter="url(#zl-glow)"/>
+  <!-- Z as a mesh route between nodes -->
+  <polyline points="168,178 310,178 172,280 314,280" fill="none" stroke="#EAF6FF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <g stroke-width="9" fill="#081325">
+    <circle cx="168" cy="178" r="17" stroke="#4BE3FF"/>
+    <circle cx="310" cy="178" r="17" stroke="#6FC4FF"/>
+    <circle cx="172" cy="280" r="17" stroke="#B49BD0"/>
+    <circle cx="314" cy="280" r="17" stroke="#FF7A2F"/>
+  </g>
+  <!-- offline signal waves -->
+  <g fill="none" stroke="#FF7A2F" stroke-linecap="round" filter="url(#zl-glow)">
+    <path d="M412 132 a58 58 0 0 1 0 82" stroke-width="14" stroke-opacity="0.95"/>
+    <path d="M440 104 a98 98 0 0 1 0 138" stroke-width="12" stroke-opacity="0.55"/>
+  </g>
+  </g>
+</symbol>
   </defs>
 </svg>
 
